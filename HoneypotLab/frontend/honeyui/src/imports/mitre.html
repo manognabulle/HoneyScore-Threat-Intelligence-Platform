@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HoneyScore — MITRE ATT&CK</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root{
+      --bg-base:#080d13;--bg-panel:#0d1520;--bg-card:#111c2b;--bg-card-alt:#0f1a27;
+      --border:#1b2e45;--accent:#00c8ff;--accent-dim:#007fa3;--accent-glow:rgba(0,200,255,.18);
+      --danger:#ff3b5c;--warn:#ffb21e;--ok:#00e5a0;--purple:#b46fff;
+      --text-primary:#d6eaf8;--text-muted:#4a6a8a;--font-mono:'Courier New',monospace;
+    }
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{background:var(--bg-base);color:var(--text-primary);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;display:flex;}
+    #sidebar{width:240px;min-height:100vh;background:var(--bg-panel);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;position:fixed;top:0;left:0;bottom:0;z-index:100;}
+    .sidebar-brand{padding:22px 20px 18px;border-bottom:1px solid var(--border);}
+    .sidebar-brand .logo-text{font-family:var(--font-mono);font-size:1.18rem;font-weight:700;color:var(--accent);}
+    .sidebar-brand .logo-sub{font-size:.68rem;color:var(--text-muted);letter-spacing:.12em;text-transform:uppercase;margin-top:2px;}
+    .nav-section-label{font-size:.62rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.14em;padding:18px 20px 6px;}
+    .sidebar-nav a{display:flex;align-items:center;gap:10px;padding:10px 20px;color:#7a9bbf;text-decoration:none;font-size:.84rem;border-left:3px solid transparent;transition:all .15s;}
+    .sidebar-nav a:hover,.sidebar-nav a.active{color:var(--accent);background:var(--accent-glow);border-left-color:var(--accent);}
+    .sidebar-nav a i{font-size:1rem;width:18px;}
+    .sidebar-footer{margin-top:auto;padding:16px 20px;border-top:1px solid var(--border);font-size:.72rem;color:var(--text-muted);font-family:var(--font-mono);}
+    .pulse-dot{display:inline-block;width:7px;height:7px;background:var(--ok);border-radius:50%;margin-right:6px;animation:pulse 2s infinite;}
+    @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+    #main{margin-left:240px;flex:1;display:flex;flex-direction:column;}
+    #topbar{background:var(--bg-panel);border-bottom:1px solid var(--border);padding:12px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:90;}
+    .topbar-title{font-size:.82rem;color:var(--text-muted);font-family:var(--font-mono);}
+    .topbar-title span{color:var(--accent);}
+    .topbar-right{display:flex;align-items:center;gap:10px;}
+    .topbar-time{font-family:var(--font-mono);font-size:.78rem;color:var(--text-muted);}
+    .btn-refresh{background:transparent;border:1px solid var(--border);color:var(--accent);padding:5px 14px;border-radius:4px;font-size:.76rem;cursor:pointer;}
+    .btn-refresh:hover{background:var(--accent-glow);}
+    .page-body{padding:28px;flex:1;}
+    .page-heading{font-size:1.1rem;font-weight:600;margin-bottom:4px;}
+    .page-sub{font-size:.78rem;color:var(--text-muted);margin-bottom:24px;font-family:var(--font-mono);}
+
+    /* Panel */
+    .panel{background:var(--bg-card);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:20px;}
+    .panel-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+    .panel-title{font-size:.82rem;font-weight:600;color:var(--text-primary);display:flex;align-items:center;gap:8px;}
+    .panel-title i{color:var(--accent);}
+    .panel-badge{font-size:.66rem;background:var(--accent-glow);color:var(--accent);border:1px solid var(--accent-dim);border-radius:3px;padding:2px 7px;font-family:var(--font-mono);}
+    .panel-body{padding:18px;}
+    .chart-wrap{position:relative;height:280px;}
+    .chart-wrap-tall{position:relative;height:380px;}
+
+    /* Stat mini */
+    .stat-mini{background:var(--bg-card-alt);border:1px solid var(--border);border-radius:6px;padding:14px 16px;}
+    .stat-mini-val{font-family:var(--font-mono);font-size:1.6rem;font-weight:700;color:var(--accent);}
+    .stat-mini-lbl{font-size:.68rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em;margin-top:4px;}
+
+    /* Tactic columns — ATT&CK Navigator style */
+    .navigator-wrap{overflow-x:auto;padding-bottom:8px;}
+    .navigator-grid{display:flex;gap:8px;min-width:max-content;}
+    .tactic-col{width:160px;flex-shrink:0;}
+    .tactic-header{
+      background:var(--bg-card-alt);border:1px solid var(--border);
+      border-radius:5px 5px 0 0;padding:8px 10px;
+      font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+      color:var(--accent);text-align:center;
+    }
+    .tactic-cell{
+      border:1px solid var(--border);border-top:none;
+      padding:7px 10px;font-size:.72rem;cursor:pointer;
+      transition:all .15s;background:var(--bg-card-alt);
+    }
+    .tactic-cell:last-child{border-radius:0 0 5px 5px;}
+    .tactic-cell:hover{background:var(--accent-glow);border-color:var(--accent-dim);}
+    .tactic-cell.hit{background:rgba(255,178,30,.12);border-color:rgba(255,178,30,.3);}
+    .tactic-cell.hit-high{background:rgba(255,59,92,.14);border-color:rgba(255,59,92,.35);}
+    .tactic-cell .tc-id{font-family:var(--font-mono);font-size:.64rem;color:var(--warn);}
+    .tactic-cell.hit-high .tc-id{color:var(--danger);}
+    .tactic-cell .tc-name{color:var(--text-primary);line-height:1.3;margin-top:2px;}
+    .tactic-cell .tc-count{font-family:var(--font-mono);font-size:.62rem;color:var(--text-muted);margin-top:3px;}
+    .tactic-cell.empty{background:var(--bg-base);cursor:default;}
+    .tactic-cell.empty:hover{background:var(--bg-base);border-color:var(--border);}
+
+    /* Table */
+    .honey-table{width:100%;border-collapse:collapse;font-size:.8rem;}
+    .honey-table th{background:var(--bg-card-alt);color:var(--text-muted);font-size:.67rem;text-transform:uppercase;letter-spacing:.1em;padding:10px 14px;border-bottom:1px solid var(--border);font-weight:500;}
+    .honey-table td{padding:10px 14px;border-bottom:1px solid rgba(27,46,69,.6);color:var(--text-primary);vertical-align:middle;}
+    .honey-table tr:last-child td{border-bottom:none;}
+    .honey-table tr:hover td{background:rgba(0,200,255,.03);}
+
+    /* Tactic badge chips */
+    .tactic-badge{
+      font-size:.65rem;font-family:var(--font-mono);padding:2px 8px;border-radius:3px;
+      text-transform:uppercase;letter-spacing:.06em;
+    }
+    .t-recon    {background:rgba(180,111,255,.12);color:var(--purple);border:1px solid rgba(180,111,255,.3);}
+    .t-resource {background:rgba(0,200,255,.12);color:var(--accent);border:1px solid rgba(0,200,255,.3);}
+    .t-initial  {background:rgba(255,59,92,.12);color:var(--danger);border:1px solid rgba(255,59,92,.3);}
+    .t-execution{background:rgba(255,178,30,.12);color:var(--warn);border:1px solid rgba(255,178,30,.3);}
+    .t-persist  {background:rgba(0,229,160,.12);color:var(--ok);border:1px solid rgba(0,229,160,.3);}
+    .t-privesc  {background:rgba(255,100,50,.12);color:#ff6432;border:1px solid rgba(255,100,50,.3);}
+    .t-defense  {background:rgba(100,150,255,.12);color:#6496ff;border:1px solid rgba(100,150,255,.3);}
+    .t-discovery{background:rgba(0,200,255,.08);color:var(--accent);border:1px solid rgba(0,200,255,.2);}
+    .t-lateral  {background:rgba(255,178,30,.08);color:var(--warn);border:1px solid rgba(255,178,30,.2);}
+    .t-exfil    {background:rgba(255,59,92,.08);color:var(--danger);border:1px solid rgba(255,59,92,.2);}
+    .t-impact   {background:rgba(255,59,92,.2);color:var(--danger);border:1px solid rgba(255,59,92,.4);}
+
+    .badge-risk{font-size:.65rem;font-family:var(--font-mono);font-weight:700;letter-spacing:.08em;padding:3px 9px;border-radius:3px;text-transform:uppercase;}
+    .badge-low{background:rgba(0,229,160,.12);color:var(--ok);border:1px solid rgba(0,229,160,.3);}
+    .badge-medium{background:rgba(255,178,30,.12);color:var(--warn);border:1px solid rgba(255,178,30,.3);}
+    .badge-high{background:rgba(255,59,92,.12);color:var(--danger);border:1px solid rgba(255,59,92,.3);}
+
+    @media(max-width:768px){#sidebar{display:none;}#main{margin-left:0;}}
+  </style>
+</head>
+<body>
+
+<nav id="sidebar">
+  <div class="sidebar-brand">
+    <div class="logo-text">🍯 HoneyScore</div>
+    <div class="logo-sub">Threat Intelligence</div>
+  </div>
+  <div class="sidebar-nav">
+    <div class="nav-section-label">Monitoring</div>
+    <a href="{{ url_for('index') }}"><i class="bi bi-grid-1x2-fill"></i> Overview</a>
+    <a href="{{ url_for('attackers') }}"><i class="bi bi-person-fill-exclamation"></i> Attackers</a>
+    <a href="{{ url_for('timeline') }}"><i class="bi bi-activity"></i> Timeline</a>
+    <div class="nav-section-label">Intelligence</div>
+    <a href="{{ url_for('mitre') }}" class="active"><i class="bi bi-diagram-3-fill"></i> MITRE ATT&amp;CK</a>
+    <div class="nav-section-label">System</div>
+    <a href="#"><i class="bi bi-sliders2"></i> Settings</a>
+  </div>
+  <div class="sidebar-footer"><span class="pulse-dot"></span>Live — Honeypot Active</div>
+</nav>
+
+<div id="main">
+  <div id="topbar">
+    <div class="topbar-title"><span>MITRE ATT&amp;CK</span> / Technique Mapping</div>
+    <div class="topbar-right">
+      <div class="topbar-time" id="live-clock">--:--:-- UTC</div>
+      <button class="btn-refresh" onclick="location.reload()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+    </div>
+  </div>
+
+  <div class="page-body">
+    <div class="page-heading">MITRE ATT&amp;CK Coverage</div>
+    <div class="page-sub">{{ mitre_stats.total_techniques | default(0) }} techniques mapped across {{ mitre_stats.total_tactics | default(0) }} tactics</div>
+
+    <!-- Stats Row -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3">
+        <div class="stat-mini">
+          <div class="stat-mini-val">{{ mitre_stats.total_techniques | default(0) }}</div>
+          <div class="stat-mini-lbl">Techniques Observed</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-mini">
+          <div class="stat-mini-val" style="color:var(--warn);">{{ mitre_stats.total_tactics | default(0) }}</div>
+          <div class="stat-mini-lbl">Tactics Covered</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-mini">
+          <div class="stat-mini-val" style="color:var(--danger);">{{ mitre_stats.top_technique_count | default(0) }}</div>
+          <div class="stat-mini-lbl">Top Technique Hits</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-mini">
+          <div class="stat-mini-val" style="color:var(--ok);">{{ mitre_stats.unique_attackers | default(0) }}</div>
+          <div class="stat-mini-lbl">Attackers Using TTPs</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-lg-7">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title"><i class="bi bi-bar-chart-fill"></i> Top MITRE Techniques</div>
+          </div>
+          <div class="panel-body">
+            <div class="chart-wrap-tall"><canvas id="chartMitreTechniques"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-12 col-lg-5">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title"><i class="bi bi-pie-chart-fill"></i> Events by Tactic</div>
+          </div>
+          <div class="panel-body">
+            <div class="chart-wrap-tall"><canvas id="chartMitreTactics"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ATT&CK Navigator Matrix -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><i class="bi bi-grid-3x3-gap-fill"></i> ATT&amp;CK Navigator Matrix</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:.68rem;color:var(--text-muted);">
+            <span style="display:inline-block;width:10px;height:10px;background:rgba(255,178,30,.3);border-radius:2px;margin-right:4px;"></span>Observed
+          </span>
+          <span style="font-size:.68rem;color:var(--text-muted);">
+            <span style="display:inline-block;width:10px;height:10px;background:rgba(255,59,92,.3);border-radius:2px;margin-right:4px;"></span>High Freq
+          </span>
+          <span class="panel-badge">{{ mitre_stats.total_techniques | default(0) }} / {{ mitre_stats.framework_total | default(200) }} techniques</span>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="navigator-wrap">
+          <div class="navigator-grid">
+            <!-- Jinja2: loop over tactics list: [{name, techniques: [{id, name, count, level}]}] -->
+            {% for tactic in mitre_matrix | default([]) %}
+            <div class="tactic-col">
+              <div class="tactic-header">{{ tactic.name }}</div>
+              {% for t in tactic.techniques %}
+              <div class="tactic-cell {% if t.count > 0 %}{% if t.count >= 50 %}hit-high{% else %}hit{% endif %}{% else %}empty{% endif %}"
+                   title="{{ t.id }}: {{ t.name }} ({{ t.count }} events)">
+                {% if t.count > 0 %}
+                <div class="tc-id">{{ t.id }}</div>
+                <div class="tc-name">{{ t.name }}</div>
+                <div class="tc-count">{{ t.count }} events</div>
+                {% else %}
+                <div class="tc-id" style="opacity:.3;">{{ t.id }}</div>
+                <div class="tc-name" style="color:var(--text-muted);">{{ t.name }}</div>
+                {% endif %}
+              </div>
+              {% endfor %}
+            </div>
+            {% else %}
+            <!-- Placeholder when no matrix data -->
+            {% set placeholder_tactics = [
+              ('Reconnaissance',['T1595','T1592','T1589','T1590','T1591']),
+              ('Initial Access', ['T1190','T1133','T1078','T1566','T1200']),
+              ('Execution',      ['T1059','T1203','T1072','T1053','T1569']),
+              ('Persistence',    ['T1098','T1136','T1543','T1547','T1574']),
+              ('Privilege Esc.', ['T1548','T1134','T1055','T1484','T1611']),
+              ('Defense Evasion',['T1140','T1562','T1070','T1036','T1027']),
+              ('Discovery',      ['T1087','T1082','T1083','T1046','T1135']),
+              ('Lateral Movement',['T1021','T1534','T1570','T1563',''    ]),
+              ('Exfiltration',   ['T1041','T1048','T1052','T1567',''    ]),
+              ('Impact',         ['T1485','T1486','T1491','T1498','T1499'])
+            ] %}
+            {% for tac in placeholder_tactics %}
+            <div class="tactic-col">
+              <div class="tactic-header">{{ tac[0] }}</div>
+              {% for tid in tac[1] %}
+              {% if tid %}
+              <div class="tactic-cell empty">
+                <div class="tc-id" style="opacity:.3;">{{ tid }}</div>
+                <div class="tc-name" style="color:var(--text-muted);font-size:.66rem;">No data</div>
+              </div>
+              {% endif %}
+              {% endfor %}
+            </div>
+            {% endfor %}
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Technique Detail Table -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><i class="bi bi-table"></i> All Observed Techniques</div>
+        <span style="font-size:.72rem;color:var(--text-muted);">{{ mitre_techniques | default([]) | length }} total</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="honey-table">
+          <thead>
+            <tr>
+              <th>Technique ID</th>
+              <th>Name</th>
+              <th>Tactic</th>
+              <th>Subtechnique</th>
+              <th>Events</th>
+              <th>Attackers</th>
+              <th>Severity</th>
+              <th>First Seen</th>
+              <th>Reference</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in mitre_techniques | default([]) %}
+            <tr>
+              <td style="font-family:var(--font-mono);font-size:.78rem;color:var(--warn);">{{ t.id }}</td>
+              <td style="font-weight:500;">{{ t.name }}</td>
+              <td>
+                <span class="tactic-badge t-{{ t.tactic_key | default('discovery') }}">{{ t.tactic }}</span>
+              </td>
+              <td style="font-family:var(--font-mono);font-size:.74rem;color:var(--text-muted);">{{ t.subtechnique | default('—') }}</td>
+              <td style="font-family:var(--font-mono);">{{ t.event_count }}</td>
+              <td style="font-family:var(--font-mono);">{{ t.attacker_count }}</td>
+              <td>
+                {% if t.severity == 'high' %}<span class="badge-risk badge-high">HIGH</span>
+                {% elif t.severity == 'medium' %}<span class="badge-risk badge-medium">MEDIUM</span>
+                {% else %}<span class="badge-risk badge-low">LOW</span>{% endif %}
+              </td>
+              <td style="font-size:.74rem;color:var(--text-muted);">{{ t.first_seen }}</td>
+              <td>
+                <a href="https://attack.mitre.org/techniques/{{ t.id.replace('.','/')  }}/"
+                   target="_blank" rel="noopener"
+                   style="font-size:.72rem;color:var(--accent);text-decoration:none;">
+                  ATT&amp;CK <i class="bi bi-box-arrow-up-right"></i>
+                </a>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="9" style="text-align:center;color:var(--text-muted);padding:40px;">
+                <i class="bi bi-diagram-3" style="font-size:1.4rem;display:block;margin-bottom:8px;opacity:.4;"></i>
+                No MITRE techniques mapped yet
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  function updateClock(){const n=new Date();document.getElementById('live-clock').textContent=n.toUTCString().split(' ')[4]+' UTC';}
+  setInterval(updateClock,1000); updateClock();
+
+  Chart.defaults.color='#4a6a8a'; Chart.defaults.borderColor='#1b2e45';
+
+  /* Top Techniques Bar (horizontal) */
+  const techLabels = {{ chart_techniques.labels | tojson | default('[]') }};
+  const techData   = {{ chart_techniques.data   | tojson | default('[]') }};
+  const techColors = techData.map(v => v >= 50
+    ? 'rgba(255,59,92,.55)'
+    : v >= 20 ? 'rgba(255,178,30,.55)' : 'rgba(0,200,255,.45)');
+
+  new Chart(document.getElementById('chartMitreTechniques'),{
+    type:'bar',
+    data:{labels:techLabels,datasets:[{
+      label:'Events',data:techData,
+      backgroundColor:techColors,
+      borderColor:techColors.map(c=>c.replace('.45)','.9)').replace('.55)','.9)')),
+      borderWidth:1,borderRadius:3
+    }]},
+    options:{
+      responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'#1b2e45'},beginAtZero:true},
+        y:{grid:{color:'#1b2e45'}}
+      }
+    }
+  });
+
+  /* Tactics Doughnut */
+  const tacLabels = {{ chart_tactics.labels | tojson | default('[]') }};
+  const tacData   = {{ chart_tactics.data   | tojson | default('[]') }};
+  new Chart(document.getElementById('chartMitreTactics'),{
+    type:'doughnut',
+    data:{labels:tacLabels,datasets:[{data:tacData,
+      backgroundColor:[
+        'rgba(180,111,255,.7)','rgba(255,59,92,.7)','rgba(255,178,30,.7)',
+        'rgba(0,229,160,.7)','rgba(255,100,50,.7)','rgba(100,150,255,.7)',
+        'rgba(0,200,255,.7)','rgba(255,178,30,.5)','rgba(255,59,92,.5)','rgba(255,59,92,.8)'
+      ],borderWidth:1
+    }]},
+    options:{
+      responsive:true,maintainAspectRatio:false,cutout:'55%',
+      plugins:{legend:{position:'bottom',labels:{padding:10,boxWidth:10,font:{size:10}}}}
+    }
+  });
+</script>
+</body>
+</html>

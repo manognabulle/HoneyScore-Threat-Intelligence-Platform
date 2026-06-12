@@ -1,0 +1,61 @@
+version: "3.9"
+
+services:
+
+  opencanary:
+    image: thinkst/opencanary
+    container_name: opencanary
+    restart: unless-stopped
+    
+    volumes:
+      - ./opencanary.conf:/root/.opencanary.conf:ro
+      - ./logs:/var/log/opencanary
+    environment:
+      - TZ=UTC
+
+  event_collector:
+    build: .
+    container_name: event_collector
+    restart: unless-stopped
+    command: python event_collector.py
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      - opencanary
+
+  scoring_engine:
+    build: .
+    container_name: scoring_engine
+    restart: unless-stopped
+    command: python scoring_engine.py
+    volumes:
+      - ./logs:/app/logs
+    environment:
+      - ABUSEIPDB_KEY=${ABUSEIPDB_KEY:-}
+    depends_on:
+      - event_collector
+
+  intel_enrichment:
+    build: .
+    container_name: intel_enrichment
+    restart: unless-stopped
+    command: python intel_enrichment.py
+    volumes:
+      - ./logs:/app/logs
+    environment:
+      - ABUSEIPDB_KEY=${ABUSEIPDB_KEY:-}
+    depends_on:
+      - scoring_engine
+
+  dashboard:
+    build: .
+    container_name: honeyscore_dashboard
+    restart: unless-stopped
+    command: python app.py
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./logs:/app/logs
+      - ./dashboard/templates:/app/dashboard/templates:ro
+    depends_on:
+      - scoring_engine
