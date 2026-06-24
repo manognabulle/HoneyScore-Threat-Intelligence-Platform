@@ -8,7 +8,6 @@
 ![MITRE ATT\&CK](https://img.shields.io/badge/MITRE-ATT%26CK-red)
 ![Cybersecurity](https://img.shields.io/badge/Cybersecurity-Threat%20Intelligence-green)
 
----
 
 ##  Overview
 
